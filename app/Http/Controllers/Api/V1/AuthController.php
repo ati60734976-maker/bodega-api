@@ -8,6 +8,7 @@ use App\Models\User;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
+use PHPOpenSourceSaver\JWTAuth\Facades\JWTAuth;
 
 class AuthController extends Controller
 {
@@ -45,17 +46,18 @@ class AuthController extends Controller
             'password' => 'required|string',
         ]);
 
-        if (!$token = auth('api')->attempt($credentials)) {
+        if (!$token = JWTAuth::attempt($credentials)) {
             return response()->json([
                 'status' => 'error',
                 'message' => 'Credenciales incorrectas.',
             ], 401);
         }
 
+        /** @var User $user */
         $user = auth('api')->user();
 
         if (!$user->activo) {
-            auth('api')->logout();
+            JWTAuth::invalidate(JWTAuth::getToken());
             return response()->json([
                 'status' => 'error',
                 'message' => 'Cuenta desactivada. Contacte al dueño de la bodega.',
@@ -69,10 +71,30 @@ class AuthController extends Controller
             'message' => 'Inicio de sesión exitoso.',
             'access_token' => $token,
             'token_type' => 'bearer',
-            'expires_in' => auth('api')->factory()->getTTL() * 60,
+            'expires_in' => config('jwt.ttl', 60) * 60,
             'user' => new UsuarioResource($user),
         ], 200);
     }
 
-    // Espacio reservado para métodos privados de Laptop 3 (me, logout)
+    public function me()
+    {
+        /** @var User $user */
+        $user = auth('api')->user();
+        $user->load('rol');
+
+        return response()->json([
+            'status' => 'success',
+            'data' => new UsuarioResource($user),
+        ], 200);
+    }
+
+    public function logout()
+    {
+        JWTAuth::invalidate(JWTAuth::getToken());
+
+        return response()->json([
+            'status' => 'success',
+            'message' => 'Sesión cerrada y token invalidado correctamente.',
+        ], 200);
+    }
 }
