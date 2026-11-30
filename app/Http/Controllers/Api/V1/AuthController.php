@@ -40,41 +40,41 @@ class AuthController extends Controller
     }
 
     public function login(Request $request)
-    {
-        $credentials = $request->validate([
-            'email' => 'required|email',
-            'password' => 'required|string',
-        ]);
+{
+    $credentials = $request->validate([
+        'email' => 'required|email',
+        'password' => 'required|string',
+    ]);
 
-        if (!$token = JWTAuth::attempt($credentials)) {
-            return response()->json([
-                'status' => 'error',
-                'message' => 'Credenciales incorrectas.',
-            ], 401);
-        }
-
-        /** @var User $user */
-        $user = auth('api')->user();
-
-        if (!$user->activo) {
-            JWTAuth::invalidate(JWTAuth::getToken());
-            return response()->json([
-                'status' => 'error',
-                'message' => 'Cuenta desactivada. Contacte al dueño de la bodega.',
-            ], 403);
-        }
-
-        $user->load('rol');
-
+    if (!$token = JWTAuth::attempt($credentials)) {
         return response()->json([
-            'status' => 'success',
-            'message' => 'Inicio de sesión exitoso.',
-            'access_token' => $token,
-            'token_type' => 'bearer',
-            'expires_in' => config('jwt.ttl', 60) * 60,
-            'user' => new UsuarioResource($user),
-        ], 200);
+            'status' => 'error',
+            'message' => 'Credenciales incorrectas.',
+        ], 401);
     }
+
+    /** @var User $user */
+    $user = JWTAuth::setToken($token)->toUser();
+
+    if (!$user || !$user->activo) {
+        JWTAuth::invalidate($token);
+        return response()->json([
+            'status' => 'error',
+            'message' => 'Cuenta desactivada. Contacte al dueño de la bodega.',
+        ], 403);
+    }
+
+    $user->load('rol');
+
+    return response()->json([
+        'status' => 'success',
+        'message' => 'Inicio de sesión exitoso.',
+        'access_token' => $token,
+        'token_type' => 'bearer',
+        'expires_in' => config('jwt.ttl', 60) * 60,
+        'user' => new UsuarioResource($user),
+    ], 200);
+}
 
     public function me()
     {
