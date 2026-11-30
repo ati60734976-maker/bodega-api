@@ -7,13 +7,14 @@ use Illuminate\Http\Resources\Json\JsonResource;
 
 class UsuarioResource extends JsonResource
 {
-    /**
-     * Transform the resource into an array.
-     *
-     * @return array<string, mixed>
-     */
     public function toArray(Request $request): array
     {
-        return parent::toArray($request);
+        return [
+            'id' => $this->id,
+            'nombre' => $this->name,
+            'email' => $this->email,
+            'activo' => (bool) $this->activo,
+            'rol' => new RolResource($this->whenLoaded('rol')),
+        ];
     }
 }
